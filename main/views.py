@@ -66,6 +66,7 @@ def login_user(request):
     }
     return render(request, "login.html", context)
 
+@require_POST
 def logout_user(request):
     logout(request)
     response = redirect("main:show_main")
@@ -243,7 +244,7 @@ def get_projects_json(request):
     # Konstruksi data JSON secara manual agar bisa menyisipkan logika Star
     data = []
     for project in projects:
-        starred_users = project.starred_by.all()
+        starred_users = list(project.starred_by.all())
         is_starred = request.user in starred_users if request.user.is_authenticated else False
         starred_by_names = ", ".join([u.username for u in starred_users])
 
@@ -255,7 +256,7 @@ def get_projects_json(request):
                 "tech_stack": project.tech_stack,
                 "project_url": project.project_url,
                 "project_image_url": project.project_image_url,
-                "star_count": starred_users.count(),
+                "star_count": len(starred_users),
                 "is_starred": is_starred,
                 "starred_by_names": starred_by_names,
             }

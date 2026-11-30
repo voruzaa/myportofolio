@@ -197,9 +197,9 @@ class EducationTest(TestCase):
         editor = User.objects.create_user(username="editor")
         editor.groups.add(Group.objects.get_or_create(name="Editor")[0])
         owner = User.objects.create_user(username="owner", is_superuser=True, is_staff=True)
-        for user, can_edit, can_delete in [
-            (None, False, False), (ordinary, False, False),
-            (editor, True, False), (owner, True, True),
+        for user, can_edit, can_delete, can_create in [
+            (None, False, False, False), (ordinary, False, False, False),
+            (editor, True, False, False), (owner, True, True, True),
         ]:
             with self.subTest(user=user):
                 self.client.logout()
@@ -211,7 +211,7 @@ class EducationTest(TestCase):
                 self.assertEqual(b'data-action="delete"' in response.content, can_delete)
                 self.assertEqual(b'id="delete-education-form"' in response.content, can_delete)
                 self.assertEqual(b'data-action="star"' in response.content, user is not None)
-                self.assertEqual(b'id="education-form"' in response.content, can_edit)
+                self.assertEqual(b'id="education-form"' in response.content, can_create)
                 self.assertContains(response, 'id="education-search-input"')
 
     def test_education_search_filters_institution_case_insensitively(self):
@@ -329,3 +329,32 @@ class EducationTest(TestCase):
         url = reverse("main:toggle_education_star", args=[self.edu.pk])
         self.assertEqual(client.post(url).status_code, 403)
         self.assertEqual(self.edu.starred_by.count(), 0)
+
+
+class LogoutTest(TestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(username="logout-user", password="test-password")
+
+    def test_logout_requires_post(self):
+        self.client.force_login(self.user)
+        url = reverse("main:logout")
+        self.assertEqual(self.client.get(url).status_code, 405)
+        self.assertIn("_auth_user_id", self.client.session)
+
+    def test_logout_post_ends_session(self):
+        self.client.force_login(self.user)
+        response = self.client.post(reverse("main:logout"))
+        self.assertRedirects(response, reverse("main:show_main"))
+        self.assertNotIn("_auth_user_id", self.client.session)
+
+    def test_logout_post_without_csrf_is_rejected(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(self.user)
+        self.assertEqual(client.post(reverse("main:logout")).status_code, 403)
+        self.assertIn("_auth_user_id", client.session)
+
+    def test_header_renders_logout_post_form(self):
+        self.client.force_login(self.user)
+        response = self.client.get(reverse("main:show_main"))
+        self.assertContains(response, f'action="{reverse("main:logout")}"')
+        self.assertContains(response, "csrfmiddlewaretoken")

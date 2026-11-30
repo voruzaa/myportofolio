@@ -25,6 +25,9 @@ class EducationSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "is_ongoing", "star_count", "is_starred"]
 
     def get_star_count(self, obj):
+        # Use the value annotated by the list view when available; fall back to a query.
+        if hasattr(obj, "star_count_value"):
+            return obj.star_count_value
         return obj.starred_by.count()
 
     def get_is_starred(self, obj):
@@ -32,7 +35,11 @@ class EducationSerializer(serializers.ModelSerializer):
         if not request or not request.user:
             return False
         user = request.user
-        return bool(user.is_authenticated and obj.starred_by.filter(pk=user.pk).exists())
+        if not user.is_authenticated:
+            return False
+        if hasattr(obj, "_starred_users"):
+            return bool(obj._starred_users)
+        return bool(obj.starred_by.filter(pk=user.pk).exists())
 
     def validate_institution(self, value):
         institution = strip_tags(value).strip()
@@ -85,6 +92,9 @@ class ProjectSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "star_count", "is_starred"]
 
     def get_star_count(self, obj):
+        # Use the value annotated by the list view when available; fall back to a query.
+        if hasattr(obj, "star_count_value"):
+            return obj.star_count_value
         return obj.starred_by.count()
 
     def get_is_starred(self, obj):
@@ -92,7 +102,11 @@ class ProjectSerializer(serializers.ModelSerializer):
         if not request or not request.user:
             return False
         user = request.user
-        return bool(user.is_authenticated and obj.starred_by.filter(pk=user.pk).exists())
+        if not user.is_authenticated:
+            return False
+        if hasattr(obj, "_starred_users"):
+            return bool(obj._starred_users)
+        return bool(obj.starred_by.filter(pk=user.pk).exists())
 
     def validate_title(self, value):
         title = strip_tags(value).strip()
